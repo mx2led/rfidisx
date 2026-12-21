@@ -1816,13 +1816,21 @@ async function startYt(k, loop, fade) {
     let done = false, ready = false;
     const fail = err => { if (done) return; done = true; clearTimeout(t1); clearTimeout(t2); try { v.player.destroy(); } catch (e) {} host.remove(); rej(err); };
     const t1 = setTimeout(() => {                          // Player bereit, aber spielt nicht: Chrome blockiert den Ton
-      if (ready && !done) fail(Object.assign(new Error("blocked"), { name: "NotAllowedError" }));
+      if (!ready || done) return;
+      if (window.RfidNative) {                             // Handy-App: Ton ist immer erlaubt – einfach nochmal (stumm) anstoßen
+        let st = "?"; try { st = v.player.getPlayerState(); } catch (x) {}
+        log("YouTube " + id + " startet nicht von selbst (Status " + st + ") – neuer Versuch");
+        try { v.autoMuted = true; v.player.mute(); v.player.playVideo(); } catch (x) {}
+        return;
+      }
+      fail(Object.assign(new Error("blocked"), { name: "NotAllowedError" }));
     }, 7000);
     const t2 = setTimeout(() => fail(new Error("YouTube-Video startet nicht – Internet verbunden?")), 20000);
     v.player = new Y.Player(fr, { events: {
       onReady: e => { ready = true; e.target.setVolume(Math.round(v.vol)); if (pos > 0) e.target.seekTo(pos, true); e.target.playVideo(); },
       onStateChange: e => {
         if (e.data === Y.PlayerState.PLAYING) noCaptions(e.target);
+        if (e.data === Y.PlayerState.PLAYING && v.autoMuted) { v.autoMuted = false; try { e.target.unMute(); e.target.setVolume(Math.round(v.vol)); } catch (x) {} }
         if (e.data === Y.PlayerState.PLAYING && !done) {
           done = true; clearTimeout(t1); clearTimeout(t2);
           try { const t = e.target.getVideoData().title; if (t && audios[k] && audios[k].yt === id && audios[k].name !== t) { audios[k].name = t; saveAudios().catch(() => {}); } } catch (x) {}
@@ -1912,11 +1920,16 @@ function playFor(uid, loop, ckForce) {
     if (v.type === "file") bpmFor(v.k);
   });
   p.then(() => { $("soundHint").hidden = true; }).catch(e => {
-    if (e.name === "NotAllowedError") { pendingPlay = uid; $("soundHint").hidden = false; }   // Chrome blockiert Ton bis zum ersten Klick
+    if (e.name === "NotAllowedError" && window.RfidNative) { try { actx && actx.resume(); } catch (x) {} log("Ton: Start blockiert – " + e.message); }
+    else if (e.name === "NotAllowedError") { pendingPlay = uid; $("soundHint").hidden = false; }   // Chrome blockiert Ton bis zum ersten Klick
     else if (e.name !== "Skip") log("Ton: " + e.message);
   });
   // Sicherheitsnetz: läuft der AudioContext nach kurzer Zeit nicht, Hinweis zeigen
-  setTimeout(() => { if (actx && actx.state !== "running") { pendingPlay = uid; $("soundHint").hidden = false; } }, 400);
+  setTimeout(() => {
+    if (!actx || actx.state === "running") return;
+    if (window.RfidNative) { actx.resume().catch(() => {}); return; }   // Handy-App: kein Hinweis, Ton ist dort immer erlaubt
+    pendingPlay = uid; $("soundHint").hidden = false;
+  }, 400);
 }
 // Ton aus (Karte weg): sanft über 2 s ausblenden, Stelle wird gemerkt
 function stopSound(fade = true) {
