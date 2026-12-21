@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFIDISX - by mx²</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&family=Sedgwick+Ave+Display&family=Mountains+of+Christmas:wght@400;700&family=Permanent+Marker&family=Bangers&family=Anton&family=Bebas+Neue&family=Pacifico&family=Monoton&display=swap">
+<style>
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; font-family:system-ui, sans-serif; }
+  body.hidecursor, body.hidecursor * { cursor:none !important; }
+  .layer { position:fixed; inset:0; opacity:0; transition:opacity .6s ease; }
+  .layer.on { opacity:1; }
+  #bg { inset:-60px; background-size:cover; background-position:center; filter:blur(48px) brightness(.4) saturate(1.2); }
+  #pic { width:100%; height:100%; object-fit:contain; display:block; }
+  #yt iframe, #yt > div { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  #ytShade { position:fixed; left:0; right:0; bottom:0; height:38vh; pointer-events:none;
+    background:linear-gradient(transparent, rgba(0,0,0,.7)); opacity:0; transition:opacity .6s; z-index:2; }
+  #ytShade.on { opacity:1; }
+  #nm { position:fixed; left:0; right:0; bottom:7vh; text-align:center; z-index:3; font-size:clamp(40px, 9vh, 150px);
+    pointer-events:none; opacity:0; transform:translateY(20px) scale(.96); transition:opacity .5s, transform .5s; }
+  #nm.on { opacity:1; transform:none; }
+  #fs { position:fixed; right:8px; bottom:8px; z-index:10; width:20px; height:20px; padding:0; border:1px solid rgba(255,255,255,.35);
+    border-radius:3px; background:rgba(0,0,0,.35); color:#fff; font-size:12px; line-height:18px; text-align:center; cursor:pointer;
+    opacity:.35; transition:opacity .2s; }
+  #fs:hover { opacity:1; }
+  /* ---------- Einstellbar über den Editiermodus ---------- */
+  .layer.on { opacity:var(--op, 1); }
+  #pic { border-radius:var(--rad, 0); }
+  #nm { color:var(--nmc, #fff); }
+  #nm.plain .graffiti { transform:none; }
+  #nm.plain .gfill { background:none; color:var(--nmc, #fff); -webkit-text-stroke:0; text-shadow:0 .04em .12em rgba(0,0,0,.8); }
+  #nm.plain .graffiti::before, #nm.plain .graffiti::after { display:none; }
+  #nm.bold .graffiti { font-weight:900; } #nm.ital .graffiti { font-style:italic; }
+  .hid { display:none !important; }
+  #xmasDeco { position:fixed; inset:0; pointer-events:none; z-index:4; overflow:hidden; }
+  .xtree { position:absolute; filter:drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+  .xsnow { position:absolute; top:-10px; border-radius:50%; background:#fff; box-shadow:0 0 6px rgba(255,255,255,.8);
+    animation-name:xfall, xsway; animation-timing-function:linear, ease-in-out; animation-iteration-count:infinite, infinite; animation-direction:normal, alternate; }
+  @keyframes xfall { to { transform:translateY(105vh); } }
+  @keyframes xsway { from { margin-left:-12px; } to { margin-left:12px; } }
+  .xlights { position:absolute; left:0; right:0; display:flex; justify-content:space-around; }
+  .xlights i { width:9px; height:13px; border-radius:50% 50% 45% 45%; box-shadow:0 0 10px currentColor; animation:xblink 1.6s ease-in-out infinite; }
+  @keyframes xblink { 50% { opacity:.3; box-shadow:none; } }
+  body.xmas #nm:not(.plain) .graffiti { font-family:"Mountains of Christmas", cursive; font-weight:700; transform:rotate(-3deg); }
+  body.xmas #nm:not(.plain) .gfill { background:linear-gradient(175deg, #ffffff 0%, #ffe680 30%, #ffd700 50%, #ff4d4d 75%, #c8102e 100%);
+    -webkit-background-clip:text; background-clip:text; -webkit-text-stroke:.04em #06210f; }
+  body.xmas #nm:not(.plain) .graffiti::before { filter:drop-shadow(.03em .03em 0 #0f5a2a) drop-shadow(.03em .03em 0 #0b4220) drop-shadow(.04em .04em 0 #000) drop-shadow(0 .06em .14em rgba(0,0,0,.6)); }
+  body.xmas #nm:not(.plain) .graffiti::after { content:"❄"; text-shadow:0 0 .25em #fff, 0 0 .5em #9fe3ff; }
+  body.xmas { background:radial-gradient(ellipse at 50% 100%, #123322 0%, #000 70%); }
+  #xmasDeco { z-index:6; }
+  #nm { z-index:7; }             /* Name vor den Weihnachtsbäumen und dem Schnee */
+  /* ---------- Editiermodus ---------- */
+  #edBtn { position:fixed; right:34px; bottom:8px; z-index:10; width:20px; height:20px; padding:0; border:1px solid rgba(255,255,255,.35);
+    border-radius:3px; background:rgba(0,0,0,.35); color:#fff; font-size:11px; line-height:18px; cursor:pointer; opacity:.35; }
+  #edBtn:hover { opacity:1; }
+  body.editing #edBtn { opacity:1; background:#ff8a00; }
+  body.editing { user-select:none; }
+  #edOv { position:fixed; inset:0; z-index:20; pointer-events:none; display:none; }
+  body.editing #edOv { display:block; }
+  .edBox { position:absolute; border:2px dashed rgba(255,170,0,.85); border-radius:4px; pointer-events:none; }
+  .edBox.sel { border-color:#29d3ff; border-style:solid; box-shadow:0 0 0 2px rgba(41,211,255,.3); }
+  .edTag { position:absolute; left:-2px; top:-26px; pointer-events:auto; cursor:pointer; background:#ff8a00; color:#111; font:700 12px system-ui;
+    padding:4px 8px; border-radius:5px 5px 5px 0; white-space:nowrap; }
+  .edBox.sel .edTag { background:#29d3ff; }
+  .edH { position:absolute; width:26px; height:26px; pointer-events:auto; border-radius:6px; background:#ff8a00; color:#111;
+    font:700 15px/26px system-ui; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.6); user-select:none; }
+  .edH.mv { right:-13px; top:-13px; cursor:move; } .edH.sc { right:-13px; bottom:-13px; cursor:nwse-resize; }
+  .edBox.sel .edH { background:#29d3ff; }
+  #edPanel { position:fixed; left:16px; top:16px; z-index:30; width:290px; background:#161616; color:#eee; border:1px solid #444; border-radius:12px;
+    padding:10px 12px; font:13px system-ui; box-shadow:0 10px 40px rgba(0,0,0,.7); display:none; }
+  body.editing #edPanel { display:block; }
+  #edPanel .ph { display:flex; align-items:center; gap:6px; cursor:move; font-weight:800; margin-bottom:6px; user-select:none; }
+  #edPanel .ph span { flex:1; }
+  #edPanel button { background:#2a2a2a; color:#eee; border:1px solid #444; border-radius:7px; padding:5px 9px; font:600 12px system-ui; cursor:pointer; }
+  #edPanel button:hover { background:#383838; } #edPanel button.pri { background:#ff8a00; color:#111; border-color:#ff8a00; }
+  #edPanel button.on { background:#29d3ff; color:#111; border-color:#29d3ff; }
+  #edPanel .row { display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  #edPanel .row > label:first-child { min-width:78px; color:#aaa; }
+  #edPanel input[type=range] { flex:1; min-width:90px; accent-color:#29d3ff; }
+  #edPanel select { background:#111; color:#eee; border:1px solid #444; border-radius:6px; padding:4px; flex:1; }
+  #edPanel .sep { border-top:1px solid #333; margin:10px 0 4px; }
+  #edPanel .hint { color:#888; font-size:11px; margin-top:8px; }
+  .ytph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(200,0,0,.25);
+    border:3px dashed rgba(255,60,60,.7); color:#fff; font:800 4vh system-ui; text-shadow:0 2px 6px #000; }
+  #blk { position:fixed; inset:0; background:#000; z-index:8; pointer-events:none; opacity:0; transition:opacity .25s linear; }
+  #fs svg { width:12px; height:12px; vertical-align:middle; margin-top:-2px; }
+  /* ---------- Namen im Oldschool-Graffiti-Style ---------- */
+  .graffiti { position:relative; display:inline-block; z-index:0; max-width:92vw; padding:.12em .28em .2em;
+    font-family:"Rubik Wet Paint", "Sedgwick Ave Display", "Permanent Marker", "Segoe Print", "Comic Sans MS", cursive; font-weight:400;
+    font-size:1.3em; line-height:1.1; letter-spacing:.02em; white-space:normal; overflow-wrap:anywhere;
+    transform:rotate(-4deg) skewX(-7deg); transform-origin:50% 60%; }
+  .graffiti .gfill { background:linear-gradient(175deg, #fff45c 0%, #ffd000 28%, #ff8a00 52%, #ff2d7a 76%, #b81cff 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    -webkit-text-stroke:.045em #120018; paint-order:stroke fill; }
+  .graffiti::before { content:attr(data-text); position:absolute; inset:0; z-index:-1; padding:inherit;
+    color:#fff; -webkit-text-stroke:.2em #fff;
+    filter:drop-shadow(.025em .025em 0 #3b0a66) drop-shadow(.025em .025em 0 #3b0a66) drop-shadow(.025em .025em 0 #2a064b)
+           drop-shadow(.025em .025em 0 #2a064b) drop-shadow(.03em .03em 0 #000) drop-shadow(0 .06em .12em rgba(0,0,0,.6)); }
+  .graffiti::after { content:"✦"; position:absolute; right:-.05em; top:-.05em; font-family:sans-serif; font-size:.42em;
+    color:#fff; -webkit-text-stroke:0; text-shadow:0 0 .25em #fff, 0 0 .5em #ffe600; animation:sparkle 2.4s ease-in-out infinite; }
+  @keyframes sparkle { 0%,100% { transform:scale(.6) rotate(0); opacity:.5; } 50% { transform:scale(1.15) rotate(25deg); opacity:1; } }
+
+</style>
+</head>
+<body>
+<div id="bg" class="layer"></div>
+<div id="picL" class="layer"><img id="pic" alt=""></div>
+<div id="yt" class="layer"></div>
+<div id="ytShade"></div>
+<div id="nm"></div>
+<div id="blk"></div>
+<button id="fs" title="Vollbild an/aus (Doppelklick geht auch)"></button>
+<button id="edBtn" title="Editiermodus: Bild, Video und Namen verschieben, skalieren und gestalten (Taste E)">✏️</button>
+<div id="edOv"></div>
+<div id="edPanel">
+  <div class="ph" id="edDrag"><span>✏️ 2. Bildschirm gestalten</span><button id="edUndo" title="Rückgängig (Strg+Z)">↶</button><button id="edRedo" title="Wiederholen (Strg+Y)">↷</button><button id="edDone" class="pri">Fertig</button></div>
+  <div class="row"><label>Element</label><select id="edWhich"><option value="nm">Name</option><option value="pic">Bild</option><option value="yt">YouTube-Video</option><option value="bg">Hintergrund (unscharf)</option></select></div>
+  <div id="edFields"></div>
+  <div class="sep"></div>
+  <div class="row"><button id="edResetOne">Element zurücksetzen</button><button id="edResetAll">Alles zurücksetzen</button></div>
+  <div class="hint">✥ oben rechts ziehen = verschieben · ◢ unten rechts ziehen = Größe · Doppelklick auf ein Element oder Klick auf sein Schild = auswählen · E = Editiermodus an/aus</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const graffiti = n => `<span class="graffiti" data-text="${esc(n)}"><span class="gfill">${esc(n)}</span></span>`;
+
+// ---- Vollbild-Knopf (klein, unten rechts) ----
+const ICON_ON = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg>';
+const ICON_OFF = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 1v3H1M11 4H8V1M8 11V8h3M1 8h3v3"/></svg>';
+function fsIcon() { $("fs").innerHTML = document.fullscreenElement ? ICON_OFF : ICON_ON; $("fs").title = document.fullscreenElement ? "Vollbild beenden" : "Vollbild"; }
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => {}); }
+$("fs").onclick = e => { e.stopPropagation(); toggleFs(); };
+document.addEventListener("dblclick", e => { if (!document.body.classList.contains("editing")) toggleFs(); });
+document.addEventListener("fullscreenchange", fsIcon);
+fsIcon();
+// Mauszeiger nach 2 s Ruhe ausblenden
+let curT = 0;
+document.addEventListener("mousemove", () => { document.body.classList.remove("hidecursor"); clearTimeout(curT); curT = setTimeout(() => { if (!document.body.classList.contains("editing")) document.body.classList.add("hidecursor"); }, 2000); });
+
+// ---- Anzeige ----
+let curUid = null, curImg = null, curName = null;
+function showName(name) {
+  if (name === curName) return; curName = name;
+  const el = $("nm"); el.classList.remove("on");
+  if (!name) { el.innerHTML = ""; return; }
+  setTimeout(() => { if (curName === name) { el.innerHTML = graffiti(name); void el.offsetWidth; el.classList.add("on"); } }, 120);
+}
+function showPic(src) {
+  if (src === curImg) return; curImg = src;
+  if (!src) { $("picL").classList.remove("on"); $("bg").classList.remove("on"); return; }
+  const im = new Image();
+  im.onload = () => { if (curImg !== src) return; $("pic").src = src; $("bg").style.backgroundImage = `url("${src}")`; $("picL").classList.add("on"); $("bg").classList.add("on"); };
+  im.onerror = () => { if (curImg === src) { $("picL").classList.remove("on"); $("bg").classList.remove("on"); } };
+  im.src = src;
+}
+
+// ---- YouTube (stumm, der Ton läuft im Hauptfenster; Stelle wird mitgeführt) ----
+let ytApi = null, player = null, playerId = null, playerReady = false, ytLast = null;
+function loadYt() {
+  if (window.YT && YT.Player) return Promise.resolve(YT);
+  if (ytApi) return ytApi;
+  ytApi = new Promise((res, rej) => {
+    window.onYouTubeIframeAPIReady = () => res(YT);
+    const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api";
+    sc.onerror = () => { ytApi = null; rej(new Error("offline")); }; document.head.appendChild(sc);
+  });
+  return ytApi;
+}
+const ytExpected = y => y.pos + (y.playing ? (Date.now() - y.t) / 1000 : 0);
+function stopYt() {
+  $("yt").classList.remove("on"); $("ytShade").classList.remove("on");
+  const p = player; player = null; playerId = null; playerReady = false;
+  if (p) setTimeout(() => { try { p.destroy(); } catch (e) {} }, 650);
+}
+async function showYt(y) {
+  ytLast = y;
+  if (playerId === y.id) { syncYt(); return; }
+  stopYtNow(); playerId = y.id;
+  let Y; try { Y = await loadYt(); } catch (e) { return; }
+  if (playerId !== y.id) return;
+  const fr = document.createElement("iframe"); fr.allow = "autoplay; encrypted-media";
+  fr.src = `https://www.youtube.com/embed/${y.id}?enablejsapi=1&autoplay=1&mute=1&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3&cc_load_policy=0&fs=0&start=${Math.floor(ytExpected(y))}&origin=${encodeURIComponent(location.origin)}`;
+  $("yt").appendChild(fr);
+  player = new Y.Player(fr, {
+    events: {
+      onReady: e => { playerReady = true; e.target.mute(); e.target.seekTo(ytExpected(ytLast), true); e.target.playVideo(); },
+      onStateChange: e => { if (e.data === Y.PlayerState.PLAYING) { for (const m of ["captions", "cc"]) { try { e.target.unloadModule(m); } catch (x) {} } try { e.target.setOption("captions", "track", {}); } catch (x) {} $("yt").classList.add("on"); $("ytShade").classList.add("on"); } },
+    } });
+}
+function stopYtNow() {
+  if (!player) { $("yt").innerHTML = ""; return; }
+  try { player.destroy(); } catch (e) {} player = null; playerReady = false; $("yt").innerHTML = "";
+}
+// Genau mitlaufen: Abstand zum Hauptfenster messen; ab 0,25 s nachstellen.
+// Beim Springen braucht YouTube etwas Ladezeit – diese Verzögerung wird gelernt und beim nächsten Sprung vorgehalten.
+let seekLead = .35, lastSeek = 0, seekCheck = null;
+function syncYt() {
+  if (!player || !playerReady || !ytLast) return;
+  try {
+    const st = player.getPlayerState();
+    if (ytLast.playing && st !== 1 && st !== 3) player.playVideo();
+    if (!ytLast.playing && st === 1) player.pauseVideo();
+    if (st === 3) return;                                   // lädt gerade – nicht messen
+    const want = ytExpected(ytLast), cur = player.getCurrentTime(), off = cur - want, now = Date.now();
+    if (seekCheck && now - seekCheck.t > 1200 && st === 1) { // Ergebnis des letzten Sprungs: Vorhalt anpassen
+      seekLead = Math.max(0, Math.min(2.5, seekLead - off)); seekCheck = null;
+    }
+    const lim = ytLast.playing ? .25 : .1;
+    if (Math.abs(off) > lim && now - lastSeek > 2500) {
+      const lead = ytLast.playing ? seekLead : 0;
+      player.seekTo(want + lead, true); lastSeek = now; seekCheck = ytLast.playing ? { t: now } : null;
+    }
+  } catch (e) {}
+}
+setInterval(syncYt, 400);
+
+function render(s) {
+  lastMsg = Date.now(); lastState = s;
+  if (s && typeof s.xmas === "boolean" && typeof setXmas === "function") setXmas(s.xmas);
+  if (s && s.editReq && typeof setEditing === "function") {      // Editiermodus vom Hauptfenster aus umgeschaltet
+    if (editSeq === null) editSeq = s.editReq.seq;
+    else if (s.editReq.seq !== editSeq) { editSeq = s.editReq.seq; setEditing(!!s.editReq.on); }
+  } else if (s && editSeq === null) editSeq = 0;
+  if (editing) { edPreview(s); }
+  if (s && typeof s.dim === "number") $("blk").style.opacity = String(1 - Math.max(0, Math.min(1, s.dim)));
+  if (!s || !s.uid) { curUid = null; showName(null); showPic(null); if (playerId) stopYt(); return; }
+  curUid = s.uid;
+  showName(s.name);
+  if (s.yt) { showYt(s.yt); showPic(null); }
+  else { if (playerId) stopYt(); showPic(s.img || null); }
+}
+
+// ---- Verbindung zum Hauptfenster ----
+const bc = new BroadcastChannel("rfideck-monitor");
+let lastMsg = 0;
+const MON_VER = 6;   // muss zur Erwartung im Hauptfenster passen – sonst lädt das Hauptfenster dieses Fenster neu
+const hello = () => bc.postMessage({ type: "hello", ver: MON_VER, x: screenX, y: screenY, w: outerWidth, h: outerHeight });
+bc.onmessage = e => {
+  const m = e.data || {};
+  if (m.type === "state") render(m);
+  if (m.type === "ping") hello();
+  if (m.type === "edit") setEditing(m.on === undefined ? !editing : !!m.on);
+};
+hello();
+setInterval(() => { if (Date.now() - lastMsg > 10000 && curUid) render(null); }, 2000);   // Hauptfenster weg: nichts zeigen
+setInterval(() => bc.postMessage({ type: "pos", ver: MON_VER, x: screenX, y: screenY, w: outerWidth, h: outerHeight }), 5000);
+window.addEventListener("pagehide", () => bc.postMessage({ type: "bye" }));
+var editSeq = null;
+
+// ---- Vollbild-Fenster (Kiosk): Daten kommen über den Scanner-Server statt über den BroadcastChannel ----
+const KIOSK = new URLSearchParams(location.search).has("kiosk");
+if (KIOSK) {
+  document.body.classList.add("kiosk");
+  let sv = -1;
+  const poll = async () => {
+    try {
+      const r = await fetch("/api/mon/state?v=" + sv, { cache: "no-store" });
+      const j = await r.json();
+      if (j.age < 10000) { lastMsg = Date.now(); if (!j.same) { sv = j.v; render(j.state); } }
+      else if (curUid) { sv = -1; render({ uid: null }); }
+    } catch (e) {}
+    setTimeout(poll, 200);
+  };
+  poll();
+  const hi = () => fetch("/api/mon/hello", { method: "POST", body: JSON.stringify({ ver: MON_VER, editing: typeof editing !== "undefined" && editing, x: screenX, y: screenY, w: outerWidth, h: outerHeight }) }).catch(() => {});
+  setTimeout(hi, 0); setInterval(hi, 2000); window.__hi = hi;
+  // Kleiner Knopf unten rechts schließt im Vollbild-Fenster das ganze Fenster
+  $("fs").innerHTML = "✕"; $("fs").title = "2. Bildschirm schließen";
+  $("fs").onclick = e => { e.stopPropagation(); fetch("/api/mon/close").catch(() => {}); setTimeout(() => window.close(), 300); };
+  document.removeEventListener("fullscreenchange", fsIcon);
+}
+
+// ---- Weihnachtsmodus: Farben, Schrift, kleine Weihnachtsbäume und Schnee ----
+const XMAS_TREE = (h, seed) => {
+  const balls = ["#ff2b2b", "#ffd700", "#2bb3ff", "#ff7ad9", "#ffffff"];
+  const b = (x, y, i) => `<circle cx="${x}" cy="${y}" r="3.2" fill="${balls[(i + seed) % balls.length]}"><animate attributeName="opacity" values="1;.35;1" dur="${1.4 + ((i + seed) % 5) * .35}s" repeatCount="indefinite"/></circle>`;
+  return `<svg viewBox="0 0 60 80" width="${h * .75}" height="${h}" xmlns="http://www.w3.org/2000/svg">
+    <rect x="26" y="66" width="8" height="12" rx="1.5" fill="#6b3b1f"/>
+    <polygon points="30,14 52,44 8,44" fill="#1f8a3b"/><polygon points="30,26 56,58 4,58" fill="#167a32"/><polygon points="30,40 58,70 2,70" fill="#0f6a2a"/>
+    <path d="M14 42 Q30 50 46 40 M10 56 Q30 64 50 54" stroke="#ffd700" stroke-width="1.4" fill="none" opacity=".8"/>
+    ${b(22, 38, 0)}${b(37, 34, 1)}${b(16, 52, 2)}${b(31, 50, 3)}${b(45, 55, 4)}${b(12, 66, 5)}${b(27, 63, 6)}${b(48, 66, 7)}
+    <polygon points="30,3 32.6,10 40,10 34,14.5 36.3,21.5 30,17.2 23.7,21.5 26,14.5 20,10 27.4,10" fill="#ffd700"><animate attributeName="opacity" values="1;.6;1" dur="2s" repeatCount="indefinite"/></polygon>
+  </svg>`;
+};
+function xmasDeco(on, opt) {
+  let d = document.getElementById("xmasDeco");
+  if (!on) { if (d) d.remove(); return; }
+  if (d) return;
+  d = document.createElement("div"); d.id = "xmasDeco";
+  let h = "";
+  for (const t of opt.trees) h += `<div class="xtree" style="${t.css}">${XMAS_TREE(t.h, t.seed || 0)}</div>`;
+  if (opt.lights) {
+    const cols = ["#ff2b2b", "#ffd700", "#2bd96b", "#2bb3ff", "#ff7ad9"];
+    h += `<div class="xlights">` + Array.from({ length: opt.lights }, (_, i) => `<i style="background:${cols[i % 5]};color:${cols[i % 5]};animation-delay:${(i % 7) * .23}s"></i>`).join("") + `</div>`;
+  }
+  for (let i = 0; i < (opt.snow || 0); i++) {
+    const sz = 2 + Math.random() * 5, x = Math.random() * 100, dur = 7 + Math.random() * 10, del = -Math.random() * dur;
+    h += `<b class="xsnow" style="left:${x}vw;width:${sz}px;height:${sz}px;animation-duration:${dur}s,${3 + Math.random() * 3}s;animation-delay:${del}s,${del}s;opacity:${.4 + Math.random() * .6}"></b>`;
+  }
+  d.innerHTML = h; document.body.appendChild(d);
+}
+
+let xmasOn = null;
+function setXmas(on) {
+  if (on === xmasOn) return; xmasOn = on; document.body.classList.toggle("xmas", on);
+  xmasDeco(on, { snow: 70, trees: [ { css: "left:1.5vw;bottom:1vh", h: innerHeight * .2, seed: 0 }, { css: "left:13vw;bottom:.5vh", h: innerHeight * .12, seed: 2 },
+    { css: "right:1.5vw;bottom:1vh", h: innerHeight * .2, seed: 1 }, { css: "right:13vw;bottom:.5vh", h: innerHeight * .12, seed: 3 } ] });
+}
+// =====================================================================================
+// ---- Editiermodus: Name, Bild, Video und Hintergrund verschieben, skalieren, gestalten ----
+// =====================================================================================
+const LAY_KEY = "flipperMonLayout";
+const FONTS = [["", "Graffiti (Standard)"], ["Rubik Wet Paint", "Rubik Wet Paint"], ["Sedgwick Ave Display", "Sedgwick Ave"], ["Permanent Marker", "Permanent Marker"],
+  ["Bangers", "Bangers"], ["Anton", "Anton"], ["Bebas Neue", "Bebas Neue"], ["Pacifico", "Pacifico"], ["Monoton", "Monoton"],
+  ["Impact", "Impact"], ["Arial Black", "Arial Black"], ["Bahnschrift", "Bahnschrift"], ["Georgia", "Georgia"], ["Segoe UI", "Segoe UI"],
+  ["Trebuchet MS", "Trebuchet"], ["Courier New", "Courier New"], ["Comic Sans MS", "Comic Sans"]];
+const DEF = () => ({
+  nm: { x: 0, y: 0, s: 1, font: "", plain: false, color: "#ffffff", bold: false, ital: false, op: 1, hide: false },
+  pic: { x: 0, y: 0, s: 1, fit: "contain", rad: 0, op: 1, hide: false },
+  yt: { x: 0, y: 0, s: 1, op: 1, hide: false },
+  bg: { hide: false, bright: 40, blur: 48, op: 1 },
+});
+const NAMES = { nm: "Name", pic: "Bild", yt: "YouTube-Video", bg: "Hintergrund" };
+const EL = { nm: () => $("nm"), pic: () => $("picL"), yt: () => $("yt"), bg: () => $("bg") };
+let L = DEF();
+try { const v = JSON.parse(localStorage.getItem(LAY_KEY) || "null"); if (v) for (const k in L) Object.assign(L[k], v[k] || {}); } catch (e) {}
+let editing = false, sel = "nm", lastState = null, undo = [], redo = [];
+const layJson = () => JSON.stringify(L);
+function laySave() { try { localStorage.setItem(LAY_KEY, layJson()); } catch (e) {} }
+function checkpoint() { undo.push(layJson()); if (undo.length > 80) undo.shift(); redo = []; }
+function restore(j) { const v = JSON.parse(j); L = DEF(); for (const k in L) Object.assign(L[k], v[k] || {}); applyLayout(); laySave(); edFields(); }
+function applyLayout() {
+  for (const k of ["nm", "pic", "yt"]) {
+    const o = L[k], el = EL[k]();
+    el.style.translate = `${o.x}vw ${o.y}vh`; el.style.scale = String(o.s);
+    el.style.setProperty("--op", o.op); el.classList.toggle("hid", !!o.hide);
+  }
+  const n = $("nm"), o = L.nm;
+  n.style.fontFamily = o.font ? `"${o.font}", sans-serif` : "";
+  n.querySelectorAll(".graffiti").forEach(g => g.style.fontFamily = o.font ? `"${o.font}", sans-serif` : "");
+  n.classList.toggle("plain", !!o.plain); n.classList.toggle("bold", !!o.bold); n.classList.toggle("ital", !!o.ital);
+  n.style.setProperty("--nmc", o.color); n.style.opacity = "";
+  if ($("nm").classList.contains("on")) n.style.opacity = String(o.op);
+  $("pic").style.objectFit = L.pic.fit; $("pic").style.setProperty("--rad", L.pic.rad + "px");
+  const b = L.bg; $("bg").classList.toggle("hid", !!b.hide);
+  $("bg").style.filter = `blur(${b.blur}px) brightness(${b.bright / 100}) saturate(1.2)`; $("bg").style.setProperty("--op", b.op);
+}
+// Name: Schrift nach jedem neuen Namen wieder setzen
+new MutationObserver(() => applyLayout()).observe($("nm"), { childList: true, attributes: true, attributeFilter: ["class"] });
+
+// Vorschau-Inhalt, damit man auch ohne aufgelegte Karte etwas zum Anordnen hat
+const SAMPLE_IMG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#b81cff"/></linearGradient></defs><rect width="800" height="800" fill="url(#g)"/><circle cx="400" cy="330" r="150" fill="rgba(255,255,255,.85)"/><rect x="190" y="520" width="420" height="190" rx="95" fill="rgba(255,255,255,.85)"/><text x="400" y="770" font-size="44" font-family="sans-serif" text-anchor="middle" fill="#fff">Beispielbild</text></svg>');
+function edPreview(s) {
+  const real = s && s.uid;
+  if (!real) { showName("Beispiel-Name"); showPic(SAMPLE_IMG); }
+  let ph = $("yt").querySelector(".ytph");
+  if (!(real && s.yt)) {
+    if (!ph) { ph = document.createElement("div"); ph.className = "ytph"; ph.textContent = "▶ YouTube-Video"; $("yt").appendChild(ph); }
+    $("yt").classList.add("on");
+  } else if (ph) ph.remove();
+}
+function edUnpreview() {
+  const ph = $("yt").querySelector(".ytph"); if (ph) ph.remove();
+  if (!playerId) $("yt").classList.remove("on");
+  curName = undefined; curImg = undefined; render(lastState || { uid: null });
+}
+function setEditing(on) {
+  editing = on; document.body.classList.toggle("editing", on); document.body.classList.remove("hidecursor");
+  if (on) { edPreview(lastState); edFields(); } else edUnpreview();
+  try { bc.postMessage({ type: "editstate", on }); } catch (e) {}
+  if (window.__hi) window.__hi();
+}
+$("edBtn").onclick = e => { e.stopPropagation(); setEditing(!editing); };
+$("edDone").onclick = () => setEditing(false);
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || "");
+  if ((e.key === "e" || e.key === "E") && !typing && !e.ctrlKey && !e.altKey) { e.preventDefault(); setEditing(!editing); return; }
+  if (!editing) return;
+  if (e.key === "Escape") { setEditing(false); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && !e.shiftKey) { e.preventDefault(); doUndo(); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y" || ((e.key === "z" || e.key === "Z") && e.shiftKey))) { e.preventDefault(); doRedo(); }
+});
+function doUndo() { if (!undo.length) return; redo.push(layJson()); restore(undo.pop()); }
+function doRedo() { if (!redo.length) return; undo.push(layJson()); restore(redo.pop()); }
+$("edUndo").onclick = doUndo; $("edRedo").onclick = doRedo;
+
+// Rahmen + Griffe für jedes Element
+const boxes = {};
+for (const k of ["pic", "yt", "nm", "bg"]) {
+  const b = document.createElement("div"); b.className = "edBox";
+  b.innerHTML = `<div class="edTag">${NAMES[k]}</div>` + (k === "bg" ? "" : `<div class="edH mv" title="Verschieben">✥</div><div class="edH sc" title="Größe ändern">◢</div>`);
+  b.querySelector(".edTag").onclick = () => select(k);
+  $("edOv").appendChild(b); boxes[k] = b;
+}
+function boxRect(k) {
+  if (k === "bg") return { left: 6, top: 6, width: innerWidth - 12, height: innerHeight - 12 };
+  if (k === "nm") { const g = $("nm").querySelector(".graffiti"); if (g) return g.getBoundingClientRect(); }
+  if (k === "pic") {           // tatsächlich sichtbares Bild (bei „ganz zeigen“ kleiner als die Fläche)
+    const im = $("pic"), r = im.getBoundingClientRect();
+    if (L.pic.fit === "contain" && im.naturalWidth) {
+      const ra = im.naturalWidth / im.naturalHeight, w = Math.min(r.width, r.height * ra), h = w / ra;
+      return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+    }
+    return r;
+  }
+  return EL[k]().getBoundingClientRect();
+}
+function drawBoxes() {
+  if (editing) for (const k in boxes) {
+    const b = boxes[k], hidden = k !== "bg" && L[k].hide, r = boxRect(k);
+    b.style.display = "block"; b.style.opacity = hidden ? ".45" : "1";
+    // Rahmen auf den sichtbaren Bereich begrenzen, damit die Griffe immer greifbar bleiben
+    const L0 = Math.max(16, r.left), T0 = Math.max(30, r.top), R0 = Math.min(innerWidth - 16, r.left + r.width), B0 = Math.min(innerHeight - 16, r.top + r.height);
+    b.style.left = L0 + "px"; b.style.top = T0 + "px"; b.style.width = Math.max(30, R0 - L0) + "px"; b.style.height = Math.max(30, B0 - T0) + "px";
+    b.classList.toggle("sel", k === sel);
+    b.querySelector(".edTag").textContent = NAMES[k] + (hidden ? " (ausgeblendet)" : "");
+  }
+  requestAnimationFrame(drawBoxes);
+}
+requestAnimationFrame(drawBoxes);
+function select(k) { sel = k; $("edWhich").value = k; edFields(); }
+$("edWhich").onchange = () => select($("edWhich").value);
+// Doppelklick auf ein Element = auswählen (kleinstes Element unter der Maus gewinnt)
+document.addEventListener("dblclick", e => {
+  if (!editing || e.target.closest("#edPanel")) return;
+  let best = null, area = 1e12;
+  for (const k of ["nm", "pic", "yt", "bg"]) {
+    if (k !== "bg" && L[k].hide) continue;
+    const r = boxRect(k);
+    if (e.clientX >= r.left && e.clientX <= r.left + r.width && e.clientY >= r.top && e.clientY <= r.top + r.height && r.width * r.height < area) { best = k; area = r.width * r.height; }
+  }
+  if (best) select(best);
+});
+// Ziehen: ✥ verschiebt, ◢ skaliert
+$("edOv").addEventListener("pointerdown", e => {
+  const h = e.target.closest(".edH"); if (!h) return;
+  const k = Object.keys(boxes).find(x => boxes[x].contains(h)); if (!k) return;
+  e.preventDefault(); select(k); checkpoint();
+  const o = L[k], sx = e.clientX, sy = e.clientY, ox = o.x, oy = o.y, os = o.s, r = boxRect(k);
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, d0 = Math.hypot(sx - cx, sy - cy) || 1;
+  const move = h.classList.contains("mv");
+  const mm = ev => {
+    if (move) { o.x = +(ox + (ev.clientX - sx) / innerWidth * 100).toFixed(2); o.y = +(oy + (ev.clientY - sy) / innerHeight * 100).toFixed(2); }
+    else o.s = +Math.max(.1, Math.min(6, os * Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0)).toFixed(3);
+    applyLayout(); edFields(true);
+  };
+  const up = () => { removeEventListener("pointermove", mm); removeEventListener("pointerup", up); laySave(); };
+  addEventListener("pointermove", mm); addEventListener("pointerup", up);
+});
+// Einstell-Felder für das gewählte Element
+function edFields(onlyValues) {
+  const o = L[sel], f = $("edFields");
+  const rng = (id, lab, min, max, step, val, unit) => `<div class="row"><label>${lab}</label><input type="range" data-k="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><span data-v="${id}">${unit(val)}</span></div>`;
+  const pct = v => Math.round(v * 100) + " %";
+  if (onlyValues) { f.querySelectorAll("[data-k]").forEach(i => { const k = i.dataset.k; if (k in o && i.type === "range") { i.value = o[k]; } }); f.querySelectorAll("[data-v]").forEach(sp => { const k = sp.dataset.v; if (k === "s" || k === "op") sp.textContent = pct(o[k]); }); return; }
+  let h = "";
+  if (sel !== "bg") h += `<div class="row"><label>Sichtbar</label><button data-tog="hide" class="${o.hide ? "" : "on"}">${o.hide ? "ausgeblendet" : "sichtbar"}</button></div>`
+    + rng("s", "Größe", .1, 4, .01, o.s, pct) + rng("op", "Deckkraft", 0, 1, .01, o.op, pct)
+    + `<div class="row"><label>Position</label><button data-act="center">Mitte</button><button data-act="zero">Ausgangsposition</button></div>`;
+  if (sel === "nm") h += `<div class="sep"></div><div class="row"><label>Schriftart</label><select data-k="font">${FONTS.map(([v, n]) => `<option value="${esc(v)}" ${v === o.font ? "selected" : ""} style="font-family:'${esc(v)}'">${esc(n)}</option>`).join("")}</select></div>`
+    + `<div class="row"><label>Stil</label><button data-set="plain:false" class="${!o.plain ? "on" : ""}">Graffiti</button><button data-set="plain:true" class="${o.plain ? "on" : ""}">Einfarbig</button><input type="color" data-k="color" value="${o.color}" title="Farbe (für Einfarbig)"></div>`
+    + `<div class="row"><label>Schnitt</label><button data-tog="bold" class="${o.bold ? "on" : ""}"><b>F</b> fett</button><button data-tog="ital" class="${o.ital ? "on" : ""}"><i>K</i> kursiv</button></div>`;
+  if (sel === "pic") h += `<div class="sep"></div><div class="row"><label>Anpassen</label><button data-set="fit:contain" class="${o.fit === "contain" ? "on" : ""}">ganz zeigen</button><button data-set="fit:cover" class="${o.fit === "cover" ? "on" : ""}">Fläche füllen</button></div>`
+    + rng("rad", "Ecken rund", 0, 200, 1, o.rad, v => v + " px");
+  if (sel === "bg") h += `<div class="row"><label>Sichtbar</label><button data-tog="hide" class="${o.hide ? "" : "on"}">${o.hide ? "aus" : "an"}</button></div>`
+    + rng("bright", "Helligkeit", 0, 100, 1, o.bright, v => v + " %") + rng("blur", "Unschärfe", 0, 120, 1, o.blur, v => v + " px")
+    + rng("op", "Deckkraft", 0, 1, .01, o.op, pct);
+  f.innerHTML = h;
+}
+$("edFields").addEventListener("pointerdown", e => { if (e.target.matches("input[type=range]")) checkpoint(); });
+$("edFields").addEventListener("input", e => {
+  const i = e.target, k = i.dataset.k; if (!k) return;
+  if (i.type !== "range") checkpoint();
+  L[sel][k] = i.type === "range" ? +i.value : i.value;
+  const sp = $("edFields").querySelector(`[data-v="${k}"]`);
+  if (sp) sp.textContent = k === "rad" || k === "blur" ? i.value + " px" : k === "bright" ? i.value + " %" : Math.round(i.value * 100) + " %";
+  applyLayout(); laySave();
+});
+$("edFields").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; const o = L[sel];
+  checkpoint();
+  if (b.dataset.tog) o[b.dataset.tog] = !o[b.dataset.tog];
+  if (b.dataset.set) { const [k, v] = b.dataset.set.split(":"); o[k] = v === "true" ? true : v === "false" ? false : v; }
+  if (b.dataset.act === "zero") { o.x = 0; o.y = 0; }
+  if (b.dataset.act === "center") {   // Element in die Bildschirmmitte schieben
+    const r = boxRect(sel); o.x = +(o.x + (innerWidth / 2 - (r.left + r.width / 2)) / innerWidth * 100).toFixed(2); o.y = +(o.y + (innerHeight / 2 - (r.top + r.height / 2)) / innerHeight * 100).toFixed(2);
+  }
+  applyLayout(); laySave(); edFields();
+});
+$("edResetOne").onclick = () => { checkpoint(); L[sel] = DEF()[sel]; applyLayout(); laySave(); edFields(); };
+$("edResetAll").onclick = () => { if (!confirm("Alle Einstellungen des 2. Bildschirms zurücksetzen?")) return; checkpoint(); L = DEF(); applyLayout(); laySave(); edFields(); };
+// Panel verschiebbar
+$("edDrag").addEventListener("pointerdown", e => {
+  if (e.target.closest("button")) return;
+  const p = $("edPanel"), r = p.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  const mm = ev => { p.style.left = Math.max(0, Math.min(innerWidth - 60, ev.clientX - sx)) + "px"; p.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - sy)) + "px"; };
+  const up = () => { removeEventListener("pointermove", mm); removeEventListener("pointerup", up); };
+  addEventListener("pointermove", mm); addEventListener("pointerup", up);
+});
+// Änderungen aus einem anderen Fenster (z. B. zweites Monitorfenster) übernehmen
+addEventListener("storage", e => { if (e.key === LAY_KEY && e.newValue && !editing) restore(e.newValue); });
+applyLayout();
+</script>
+<script>
+// ---- In der Handy-App: nach rechts wischen = zurück zum Hauptfenster ----
+(() => {
+  if (window.parent === window) return;
+  let sx = 0, sy = 0, st = 0, ok = false;
+  addEventListener("touchstart", e => { const t = e.touches[0]; ok = e.touches.length === 1 && !document.body.classList.contains("editing"); sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  addEventListener("touchend", e => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (dx > 70 && Math.abs(dy) < Math.abs(dx) * .6 && Date.now() - st < 800) parent.postMessage({ type: "appBack" }, location.origin);
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>
