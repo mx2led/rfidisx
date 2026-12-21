@@ -1,0 +1,300 @@
+name: Android-App bauen
+on:
+  push:
+    paths: [".github/workflows/apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quellcode schreiben
+        run: |
+          mkdir -p a/src/de/mx2/rfidisx a/res/mipmap-xxxhdpi
+          cp icon-192.png a/res/mipmap-xxxhdpi/ic_launcher.png
+          cat > a/AndroidManifest.xml <<'XEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.mx2.rfidisx">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.NFC" />
+              <uses-feature android:name="android.hardware.nfc" android:required="false" />
+              <application android:label="RFIDISX" android:icon="@mipmap/ic_launcher" android:hardwareAccelerated="true" android:allowBackup="true">
+                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+                      android:theme="@android:style/Theme.Black.NoTitleBar"
+                      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          XEOF
+          cat > a/src/de/mx2/rfidisx/MainActivity.java <<'XEOF'
+          package de.mx2.rfidisx;
+
+          import android.app.Activity;
+          import android.content.ContentValues;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.nfc.NfcAdapter;
+          import android.nfc.Tag;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.provider.Settings;
+          import android.view.HapticFeedbackConstants;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.PermissionRequest;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import java.io.ByteArrayInputStream;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStream;
+
+          public class MainActivity extends Activity implements NfcAdapter.ReaderCallback {
+              static final String START_URL = "https://mx2led.github.io/rfidisx/?app=1&native=1";
+              static final int FILE_REQ = 7;
+              WebView web;
+              FrameLayout root;
+              NfcAdapter nfc;
+              ValueCallback<Uri[]> fileCb;
+              View fullView;
+              WebChromeClient.CustomViewCallback fullCb;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  nfc = NfcAdapter.getDefaultAdapter(this);
+                  root = new FrameLayout(this);
+                  web = new WebView(this);
+                  root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  setContentView(root);
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setDatabaseEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setUserAgentString(s.getUserAgentString() + " RFIDISX-App/1");
+                  web.addJavascriptInterface(new Bridge(), "RfidNative");
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                          if (isAd(r.getUrl())) return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                          return null;
+                      }
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                          Uri u = r.getUrl();
+                          if ("mx2led.github.io".equals(u.getHost()) && !u.getPath().contains("/releases/")) return false;
+                          try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                          return true;
+                      }
+                  });
+                  web.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                          if (fileCb != null) fileCb.onReceiveValue(null);
+                          fileCb = cb;
+                          String type = "*/*";
+                          String[] acc = p.getAcceptTypes();
+                          if (acc != null && acc.length > 0 && acc[0] != null) {
+                              if (acc[0].startsWith("image")) type = "image/*";
+                              else if (acc[0].startsWith("audio")) type = "audio/*";
+                          }
+                          Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                          i.addCategory(Intent.CATEGORY_OPENABLE);
+                          i.setType(type);
+                          if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                          try { startActivityForResult(Intent.createChooser(i, "Datei wählen"), FILE_REQ); }
+                          catch (Exception e) { fileCb = null; cb.onReceiveValue(null); return false; }
+                          return true;
+                      }
+                      @Override
+                      public void onPermissionRequest(PermissionRequest req) { req.grant(req.getResources()); }
+                      @Override
+                      public void onShowCustomView(View view, CustomViewCallback cb) {
+                          if (fullView != null) { cb.onCustomViewHidden(); return; }
+                          fullView = view; fullCb = cb;
+                          root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                      }
+                      @Override
+                      public void onHideCustomView() {
+                          if (fullView == null) return;
+                          root.removeView(fullView); fullView = null;
+                          if (fullCb != null) fullCb.onCustomViewHidden();
+                          fullCb = null;
+                      }
+                  });
+                  if (b != null) web.restoreState(b);
+                  if (web.getUrl() == null) web.loadUrl(START_URL);
+              }
+
+              @Override
+              protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+
+              @Override
+              protected void onActivityResult(int req, int res, Intent data) {
+                  if (req != FILE_REQ || fileCb == null) { super.onActivityResult(req, res, data); return; }
+                  Uri[] out = null;
+                  if (res == RESULT_OK && data != null) {
+                      if (data.getClipData() != null) {
+                          int n = data.getClipData().getItemCount();
+                          out = new Uri[n];
+                          for (int k = 0; k < n; k++) out[k] = data.getClipData().getItemAt(k).getUri();
+                      } else if (data.getData() != null) {
+                          out = new Uri[] { data.getData() };
+                      }
+                  }
+                  fileCb.onReceiveValue(out);
+                  fileCb = null;
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (nfc != null) {
+                      Bundle o = new Bundle();
+                      o.putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250);
+                      nfc.enableReaderMode(this, this,
+                          NfcAdapter.FLAG_READER_NFC_A | NfcAdapter.FLAG_READER_NFC_B | NfcAdapter.FLAG_READER_NFC_F
+                          | NfcAdapter.FLAG_READER_NFC_V | NfcAdapter.FLAG_READER_NFC_BARCODE
+                          | NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK | NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS, o);
+                  }
+              }
+
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  if (nfc != null) { try { nfc.disableReaderMode(this); } catch (Exception e) { } }
+              }
+
+              @Override
+              public void onTagDiscovered(Tag tag) {
+                  byte[] id = tag.getId();
+                  if (id == null || id.length == 0) return;
+                  StringBuilder sb = new StringBuilder();
+                  for (int k = 0; k < id.length; k++) {
+                      if (k > 0) sb.append(' ');
+                      sb.append(String.format("%02X", id[k] & 0xff));
+                  }
+                  final String uid = sb.toString();
+                  runOnUiThread(new Runnable() {
+                      public void run() {
+                          web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                          web.evaluateJavascript("window.rfidNativeTap && window.rfidNativeTap('" + uid + "')", null);
+                      }
+                  });
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (fullView != null) { onHideFull(); return; }
+                  if (web.canGoBack()) { web.goBack(); return; }
+                  super.onBackPressed();
+              }
+
+              void onHideFull() {
+                  if (fullView == null) return;
+                  root.removeView(fullView); fullView = null;
+                  if (fullCb != null) fullCb.onCustomViewHidden();
+                  fullCb = null;
+              }
+
+              // Werbe-Anfragen der YouTube-Einbettung abfangen (wie ein Werbeblocker)
+              static final String[] AD_HOSTS = { "doubleclick.net", "googleadservices.com", "googlesyndication.com",
+                  "googletagservices.com", "adservice.google.com", "imasdk.googleapis.com", "pagead2.googlesyndication.com" };
+              static final String[] AD_PATHS = { "/pagead/", "/api/stats/ads", "/ptracking", "/get_midroll_", "/youtubei/v1/log_event",
+                  "/generate_204", "/csi_204", "/api/stats/qoe", "/ad_data_204", "/pcs/activeview" };
+              static boolean isAd(Uri u) {
+                  String h = u.getHost(); if (h == null) return false;
+                  for (String a : AD_HOSTS) if (h.equals(a) || h.endsWith("." + a)) return true;
+                  if (h.endsWith("youtube.com") || h.endsWith("youtube-nocookie.com") || h.endsWith("google.com")) {
+                      String p = u.getPath(); if (p == null) return false;
+                      for (String a : AD_PATHS) if (p.startsWith(a) || p.contains(a)) return true;
+                  }
+                  return false;
+              }
+
+              class Bridge {
+                  @JavascriptInterface
+                  public String nfcState() {
+                      if (nfc == null) return "none";
+                      return nfc.isEnabled() ? "on" : "off";
+                  }
+                  @JavascriptInterface
+                  public void openNfcSettings() {
+                      try { startActivity(new Intent(Settings.ACTION_NFC_SETTINGS)); }
+                      catch (Exception e) { startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS)); }
+                  }
+                  @JavascriptInterface
+                  public String version() { return "1"; }
+                  @JavascriptInterface
+                  public boolean saveText(String name, String text) {
+                      try {
+                          byte[] data = text.getBytes("UTF-8");
+                          if (Build.VERSION.SDK_INT >= 29) {
+                              ContentValues cv = new ContentValues();
+                              cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                              cv.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                              cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                              Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                              if (u == null) return false;
+                              OutputStream os = getContentResolver().openOutputStream(u);
+                              os.write(data); os.close();
+                          } else {
+                              File f = new File(getExternalFilesDir(null), name);
+                              FileOutputStream os = new FileOutputStream(f);
+                              os.write(data); os.close();
+                          }
+                          return true;
+                      } catch (Exception e) { return false; }
+                  }
+              }
+          }
+          XEOF
+          KP=$(openssl rand -hex 16)
+          echo "::add-mask::$KP"
+          echo "KP=$KP" >> $GITHUB_ENV
+          keytool -genkeypair -keystore a/ks.p12 -storetype PKCS12 -alias rfidisx -keyalg RSA -keysize 2048 -validity 20000 -storepass "$KP" -keypass "$KP" -dname "CN=RFIDISX, O=mx2"
+      - name: APK bauen
+        run: |
+          set -e
+          cd a
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          JAR=$(ls $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
+          echo "build-tools: $BT  platform: $JAR"
+          $BT/aapt2 compile --dir res -o res.zip
+          $BT/aapt2 link -o base.apk -I $JAR --manifest AndroidManifest.xml res.zip --min-sdk-version 24 --target-sdk-version 34 --version-code ${{ github.run_number }} --version-name 1.${{ github.run_number }}
+          mkdir -p cls dex
+          javac -source 1.8 -target 1.8 -encoding UTF-8 -bootclasspath $JAR -classpath $JAR -d cls $(find src -name '*.java')
+          $BT/d8 --release --min-api 24 --lib $JAR --output dex $(find cls -name '*.class')
+          cp base.apk unsigned.apk
+          (cd dex && zip -q ../unsigned.apk classes.dex)
+          $BT/zipalign -f 4 unsigned.apk aligned.apk
+          $BT/apksigner sign --ks ks.p12 --ks-pass env:KP --ks-key-alias rfidisx --key-pass env:KP --out RFIDISX.apk aligned.apk
+          $BT/apksigner verify RFIDISX.apk
+          ls -la RFIDISX.apk
+      - name: Als Download veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view apk >/dev/null 2>&1; then
+            gh release upload apk a/RFIDISX.apk --clobber
+          else
+            gh release create apk a/RFIDISX.apk --title "RFIDISX Android-App" --notes "Auf dem Handy herunterladen und installieren. Liest alle NFC-Karten über das eingebaute NFC des Handys."
+          fi
