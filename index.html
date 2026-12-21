@@ -469,6 +469,10 @@
   body.kiosk #name:has(.graffiti) { margin:2vh 0 1.5vh; letter-spacing:0; }
   /* ---------- Handy-App: Funktionen, die den Scanner-Server am Laptop brauchen, ausblenden ---------- */
   html.app #shutPanel, html.app #monCtl, html.app #monBtn, html.app #imgSearchBtn, html.app [data-light], html.app [data-mixfor], html.app [data-rndcolor], html.app #ytNameAll, html.app #ytImgAll, html.app [data-ytimg] { display:none !important; }
+  /* ---------- Handy-App: Karten mit dem eingebauten NFC lesen (kein Flipper) ---------- */
+  html.app #connect, html.app #stop { display:none !important; }
+  .appnfc { margin-top:22px; padding:16px 26px; font-size:19px; font-weight:800; border-radius:14px; background:var(--accent); color:#111; border:0; }
+  .appnfcsub { margin-top:10px; color:var(--muted); font-size:14px; }
   /* ---------- Handy-App: 2. Bildschirm zum Hinüberwischen ---------- */
   #appScreen2 { position:fixed; inset:0; z-index:9000; background:#000; transform:translateX(100%); transition:transform .32s cubic-bezier(.2,.8,.2,1); display:none; }
   html.app #appScreen2 { display:block; }
@@ -3534,13 +3538,19 @@ function showError(title, text) {
   $("stage").innerHTML = `<div id="name">${title}</div><div id="idle">${text}</div>`;
 }
 
+function appIdleHtml() {
+  if (!("NDEFReader" in window)) return `<div id="idle">Dieses Gerät kann keine NFC-Karten lesen.<br><span class="appnfcsub">Bitte Chrome auf einem Android-Handy mit NFC benutzen.</span></div>`;
+  return nfcOn ? `<div id="idle">Bereit – halte eine Karte an die Rückseite des Handys.</div>`
+    : `<div id="idle">Karten mit dem Handy lesen</div><button class="appnfc" data-nfcstart>📱 NFC-Lesen starten</button><div class="appnfcsub">Danach einfach eine Karte an die Rückseite des Handys halten.</div>`;
+}
 function showIdle() {
   shownUid = null; updatePreviewButton(); monKick(); setTimeout(syncNameBar, 0);
   $("stage").className = "";
   $("stage").innerHTML = `<div class="waiting"><div class="rings"><span></span><span></span><span></span><b>📶</b></div>` +
-    `<div id="idle">${nfcOn && !running ? "Bereit – halte eine Karte an die Rückseite des Handys." : "Bereit – halte eine Karte an den Flipper."}</div></div>`;
+    (window.IS_APP ? appIdleHtml() : `<div id="idle">${nfcOn && !running ? "Bereit – halte eine Karte an die Rückseite des Handys." : "Bereit – halte eine Karte an den Flipper."}</div>`) + `</div>`;
   popStage();
 }
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-nfcstart]")) { try { localStorage.setItem("flipperPhoneNfc", "1"); } catch (x) {} startPhoneNfc(); } });
 
 // sanftes Einblenden bei jedem Wechsel
 function popStage() {
@@ -4303,6 +4313,7 @@ function stopPhoneNfc() {
   if (nfcAbort) nfcAbort.abort(); nfcAbort = null; nfcOn = false; clearTimeout(nfcTimer);
   $("nfcBtn").classList.remove("active"); $("nfcBtn").textContent = "📱 Handy-NFC";
   presentUid = null; stopSound(); setStatus("Handy-NFC aus", false);
+  if (window.IS_APP && !shownUid) showIdle();
 }
 function phoneTap(uid) { reportTap("phone", uid, "Handy-NFC"); }
 function phoneTapOld(uid) {
@@ -4461,9 +4472,10 @@ $("prevSel").onchange = e => chooseCam(e.target.value);
 $("connect").onclick = connect;
 if (hasPhoneNfc) {
   $("nfcBtn").hidden = false; $("nfcBtn").onclick = () => { try { localStorage.setItem("flipperPhoneNfc", nfcOn ? "0" : "1"); } catch (e) {} startPhoneNfc(); };
-  // war Handy-NFC zuletzt an: direkt wieder starten (klappt, wenn NFC schon erlaubt ist)
-  try { if (localStorage.getItem("flipperPhoneNfc") === "1") navigator.permissions.query({ name: "nfc" }).then(p => { if (p.state === "granted") startPhoneNfc(); }).catch(() => {}); } catch (e) {}
+  // war Handy-NFC zuletzt an (in der Handy-App immer): direkt wieder starten, sobald NFC schon erlaubt ist
+  try { if (window.IS_APP || localStorage.getItem("flipperPhoneNfc") === "1") navigator.permissions.query({ name: "nfc" }).then(p => { if (p.state === "granted" && !nfcOn) startPhoneNfc(); }).catch(() => {}); } catch (e) {}
 }
+if (window.IS_APP && !shownUid) showIdle();             // Handy-App: Startbildschirm mit NFC-Knopf statt Flipper-Hinweis
 // Funktionen, die es nur am Computer gibt (Dateien/Ordner direkt auf der Festplatte), auf dem Handy ausblenden
 if (!window.showSaveFilePicker) ["dbNew", "dbOpen", "dbUnlink"].forEach(id => { if ($(id)) $(id).hidden = true; });
 if (!window.showDirectoryPicker) { const r = document.querySelector(".dirrow"); if (r) r.hidden = true; }
