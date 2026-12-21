@@ -4300,7 +4300,7 @@ let nfcAbort = null, nfcTimer = null, nfcOn = false;
 const hasPhoneNfc = "NDEFReader" in window;
 // RFIDISX-Android-App (APK): das Handy liest die Kartennummer selbst – auch Karten, die Chrome nicht lesen kann
 const NATIVE_NFC = !!window.RfidNative;
-const APK_URL = "https://github.com/mx2led/rfidisx/releases/download/apk/RFIDISX.apk";
+const APK_URL = "https://mx2led.github.io/rfidisx/RFIDISX.apk";
 function nativeNfcState() { try { return RfidNative.nfcState(); } catch (e) { return "on"; } }
 window.rfidNativeTap = uid => { try { phoneTap(fmtUid(uid)); } catch (e) { log("NFC: " + e.message); } };
 if (NATIVE_NFC) {
