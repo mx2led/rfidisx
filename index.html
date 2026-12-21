@@ -1835,7 +1835,8 @@ async function startYt(k, loop, fade) {
         }
       },
       onError: e => {
-        if ((e.data === 101 || e.data === 150) && audios[k]) { audios[k].noEmbed = true; saveAudios().catch(() => {}); }
+        if ((e.data === 101 || e.data === 150) && audios[k] && !window.RfidNative) { audios[k].noEmbed = true; saveAudios().catch(() => {}); }
+        if (window.RfidNative) log("YouTube-Fehler " + e.data + " bei " + id + " (in der App)");
         fail(new Error("YouTube: " + (YT_ERR[e.data] || "Fehler " + e.data)));
       },
     } });
