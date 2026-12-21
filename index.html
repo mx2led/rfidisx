@@ -3447,6 +3447,11 @@ async function unlinkDb() {
 }
 
 function downloadBackup() {
+  const name = "flipper_datenbank_sicherung_" + new Date().toISOString().slice(0, 10) + ".json";
+  if (window.RfidNative && RfidNative.saveText) {                 // Android-App: direkt in „Downloads“ speichern
+    try { const r = RfidNative.saveText(name, JSON.stringify(snapshot(), null, 1)); flashMsg(r ? "Sicherung gespeichert: Downloads/" + name : "Sicherung konnte nicht gespeichert werden."); } catch (e) { flashMsg("Sicherung fehlgeschlagen: " + e.message); }
+    return;
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 1)], { type: "application/json" }));
   a.download = "flipper_datenbank_sicherung_" + new Date().toISOString().slice(0, 10) + ".json";
@@ -3539,6 +3544,14 @@ function showError(title, text) {
 }
 
 function appIdleHtml() {
+  if (NATIVE_NFC) {
+    const st = nativeNfcState();
+    if (st === "none") return `<div id="idle">Dieses Handy hat kein NFC.</div>`;
+    if (st === "off") return `<div id="idle">NFC ist am Handy ausgeschaltet.</div><button class="appnfc" onclick="RfidNative.openNfcSettings()">⚙️ NFC einschalten</button>`;
+    return `<div id="idle">Bereit – halte eine Karte an die Rückseite des Handys.</div>`;
+  }
+  const apk = `<div class="appnfcsub" style="margin-top:18px">Karte wird nicht erkannt? <a href="${APK_URL}" style="color:var(--accent)">📥 RFIDISX-Android-App laden</a> – sie liest alle Karten.</div>`;
+  if (nfcOn) return `<div id="idle">Bereit – halte eine Karte an die Rückseite des Handys.</div>` + apk;
   if (!("NDEFReader" in window)) return `<div id="idle">Dieses Gerät kann keine NFC-Karten lesen.<br><span class="appnfcsub">Bitte Chrome auf einem Android-Handy mit NFC benutzen.</span></div>`;
   return nfcOn ? `<div id="idle">Bereit – halte eine Karte an die Rückseite des Handys.</div>`
     : `<div id="idle">Karten mit dem Handy lesen</div><button class="appnfc" data-nfcstart>📱 NFC-Lesen starten</button><div class="appnfcsub">Danach einfach eine Karte an die Rückseite des Handys halten.</div>`;
@@ -4285,6 +4298,16 @@ document.addEventListener("keydown", e => {
 const PHONE_HOLD_MS = 60000;
 let nfcAbort = null, nfcTimer = null, nfcOn = false;
 const hasPhoneNfc = "NDEFReader" in window;
+// RFIDISX-Android-App (APK): das Handy liest die Kartennummer selbst – auch Karten, die Chrome nicht lesen kann
+const NATIVE_NFC = !!window.RfidNative;
+const APK_URL = "https://github.com/mx2led/rfidisx/releases/download/apk/RFIDISX.apk";
+function nativeNfcState() { try { return RfidNative.nfcState(); } catch (e) { return "on"; } }
+window.rfidNativeTap = uid => { try { phoneTap(fmtUid(uid)); } catch (e) { log("NFC: " + e.message); } };
+if (NATIVE_NFC) {
+  document.documentElement.classList.add("native");
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !shownUid) showIdle(); });   // zurück aus den NFC-Einstellungen
+  setTimeout(() => { setStatus(nativeNfcState() === "on" ? "Handy-NFC bereit – Karte an die Rückseite halten" : "NFC ist am Handy ausgeschaltet", nativeNfcState() === "on"); log("RFIDISX-App: Handy-NFC aktiv."); }, 0);
+}
 async function startPhoneNfc() {
   if (!hasPhoneNfc) { showError("Kein Handy-NFC.", "Dieser Browser kann NFC nicht lesen. Bitte Chrome auf einem Android-Handy mit NFC benutzen."); return; }
   if (nfcOn) { stopPhoneNfc(); return; }
@@ -4297,7 +4320,7 @@ async function startPhoneNfc() {
       if (!uid) { flashMsg("Karte erkannt, aber das Handy liefert keine Kartennummer."); return; }
       phoneTap(uid);
     };
-    reader.onreadingerror = () => flashMsg("Diese Karte kann das Handy nicht lesen – bitte den Flipper per USB benutzen.");
+    reader.onreadingerror = () => showError("Chrome kann diese Karte nicht lesen.", `Chrome liest nur NFC-Karten mit gespeicherten Daten (NDEF). Für alle anderen Karten gibt es die RFIDISX-Android-App:<br><a href="${APK_URL}" style="color:var(--accent);font-weight:800">📥 RFIDISX-App (APK) herunterladen</a>`);
     nfcOn = true; $("nfcBtn").classList.add("active"); $("nfcBtn").textContent = "📱 NFC an";
     setStatus("Handy-NFC bereit – Karte an die Rückseite halten", true);
     if (!shownUid && !editingUid) showIdle();
