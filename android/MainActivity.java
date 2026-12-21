@@ -62,7 +62,9 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " RFIDISX-App/1");
+        // wie normales Chrome auftreten: ohne WebView-Kennung "wv", sonst sperrt YouTube viele Musikvideos (z. B. VEVO)
+        String ua = s.getUserAgentString().replace("; wv)", ")").replace(" Version/4.0", "");
+        s.setUserAgentString(ua);
         UA = s.getUserAgentString();
         web.addJavascriptInterface(new Bridge(), "RfidNative");
         web.setWebViewClient(new WebViewClient() {
@@ -242,7 +244,10 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
             String url = r.getUrl().toString();
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(true); c.setConnectTimeout(8000); c.setReadTimeout(10000);
-            for (Map.Entry<String, String> e : r.getRequestHeaders().entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
+            for (Map.Entry<String, String> e : r.getRequestHeaders().entrySet()) {
+                if ("X-Requested-With".equalsIgnoreCase(e.getKey())) continue;   // verrät YouTube sonst die App
+                c.setRequestProperty(e.getKey(), e.getValue());
+            }
             String ck = CookieManager.getInstance().getCookie(url);
             if (ck != null) c.setRequestProperty("Cookie", ck);
             if (c.getRequestProperty("Referer") == null) c.setRequestProperty("Referer", "https://mx2led.github.io/");
