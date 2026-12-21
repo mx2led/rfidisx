@@ -417,6 +417,9 @@
   body.xmas .graffiti::after { content:"❄"; text-shadow:0 0 .25em #fff, 0 0 .5em #9fe3ff; }
   body.xmas #shutPanel, body.xmas #nowPlaying, body.xmas #monCtl { border-color:rgba(212,175,55,.5); background:#0f2a1c; }
   body.xmas header > *, body.xmas main, body.xmas #history { position:relative; z-index:5; }
+  #demoCtl { display:inline-flex; align-items:center; gap:4px; }
+  #demoCtl label { display:inline-flex; align-items:center; font-size:13px; color:var(--muted); white-space:nowrap; }
+  #demoSec { width:58px; padding:6px 4px; text-align:center; font:inherit; font-size:14px; border-radius:8px; border:1px solid #444; background:#1b1b1b; color:inherit; }
   #demoBtn.on { background:#ff2d7a; color:#fff; animation:demoPulse 1.2s ease-in-out infinite; }
   @keyframes demoPulse { 50% { box-shadow:0 0 0 4px rgba(255,45,122,.35); } }
   #npCap[hidden] { display:none; }
@@ -541,7 +544,7 @@
   <button id="fsBtn" class="secondary" title="Vollbild (Taste F)">⛶ Vollbild</button>
   <button id="rdBtn" class="secondary" title="Lesegeräte: Flipper, USB-Leser, NFC-Leser, serielle Leser">📡 Lesegeräte</button>
   <button id="startBtn" class="secondary" title="Alle Sounddateien und YouTube-Videos starten beim Auflegen von vorne – die gemerkten Stellen bleiben erhalten und gelten nach dem Ausschalten wieder">⏮ Von vorne: AUS</button>
-  <button id="demoBtn" class="secondary" title="Demo-Modus: alle 5 Sekunden liegt scheinbar eine zufällige Karte aus der Datenbank auf (Taste D)">🎲 Demo</button>
+  <span id="demoCtl"><button id="demoBtn" class="secondary" title="Demo-Modus: in festen Abständen liegt scheinbar eine zufällige Karte aus der Datenbank auf (Taste D)">🎲 Demo</button><label title="Sekunden pro Karte im Demo-Modus"><input id="demoSec" type="number" min="1" max="3600" step="1" value="5" inputmode="numeric">&nbsp;s</label></span>
   <button id="edBtn" class="secondary" title="Editor-Modus: Elemente per Doppelklick ändern, verschieben und skalieren">🎨 Editor</button>
   <button id="monBtn" class="secondary" title="2. Bildschirm im Vollbild öffnen (zeigt Bild bzw. YouTube-Video und Namen) – nochmal klicken schließt ihn">🖥 2. Monitor</button>
   <span id="monCtl" title="Helligkeit des 2. Bildschirms – ganz links = schwarz"><input id="monFader" type="range" min="0" max="100" step="1"><span id="monPct">100 %</span><button id="monBlk" class="secondary">🌑 Ausblenden</button><button id="monEdit" class="secondary" title="Editiermodus im Fenster des 2. Bildschirms an/aus">✏️ Bearbeiten</button></span>
@@ -4249,8 +4252,18 @@ shUi(); requestAnimationFrame(shAnim);
 shLastKey = shKey(); shPush(true);
 window.shReady = true;
 
-// ---- Demo-Modus: alle 5 Sekunden eine zufällige Karte aus der Datenbank "auflegen" (ohne Eintrag im Verlauf) ----
-const DEMO_MS = 5000;
+// ---- Demo-Modus: alle X Sekunden (einstellbar) eine zufällige Karte aus der Datenbank "auflegen" (ohne Eintrag im Verlauf) ----
+let DEMO_MS = 5000;
+try { const v = +localStorage.getItem("flipperDemoSec"); if (v >= 1) DEMO_MS = Math.min(3600, v) * 1000; } catch (e) {}
+$("demoSec").value = DEMO_MS / 1000;
+function setDemoSec(v) {
+  v = Math.round(+v); if (!(v >= 1)) v = 1; if (v > 3600) v = 3600;
+  $("demoSec").value = v; DEMO_MS = v * 1000;
+  try { localStorage.setItem("flipperDemoSec", String(v)); } catch (e) {}
+  if (demoOn) { clearInterval(demoTimer); demoTimer = setInterval(demoStep, DEMO_MS); flashMsg("🎲 Demo: jetzt alle " + v + " Sekunden"); }
+}
+$("demoSec").addEventListener("change", e => setDemoSec(e.target.value));
+$("demoSec").addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { setDemoSec(e.target.value); e.target.blur(); } });
 let demoOn = false, demoTick = false, demoTimer = 0;
 function demoStep() {
   const cards = allCards(); if (!cards.length) { stopDemo(); return; }
@@ -4262,7 +4275,7 @@ function startDemo() {
   if (demoOn) return;
   if (editingUid) { flashMsg("Bitte erst die neue Karte speichern oder abbrechen."); return; }
   demoOn = true; $("demoBtn").classList.add("on"); $("demoBtn").textContent = "⏹ Demo stoppen";
-  flashMsg("🎲 Demo-Modus: alle 5 Sekunden eine zufällige Karte"); demoStep();
+  flashMsg("🎲 Demo-Modus: alle " + DEMO_MS / 1000 + " Sekunden eine zufällige Karte"); demoStep();
   demoTimer = setInterval(demoStep, DEMO_MS);
 }
 function stopDemo(quiet) {
